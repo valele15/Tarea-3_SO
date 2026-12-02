@@ -314,8 +314,8 @@ static void acceder(const Config *c, int id) {
     n_consultas++;
 }
 
-int main(void) {
-    srand((unsigned)time(NULL));
+int main(int argc, char **argv) {
+    srand(argc > 1 ? (unsigned)atoi(argv[1]) : (unsigned)time(NULL));
 
     Config cfg;
     leer_config(&cfg);
