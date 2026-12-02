@@ -4,8 +4,7 @@
 **Universidad Diego Portales**  
 **Asignatura:** Sistemas Operativos  
 **Lenguaje:** C  
- **Integrante 1:** [Valentina Mella]
- **Integrante 2:** [Paulette Saavedra]
+**Estándar:** C17
 
 ---
 
@@ -18,6 +17,8 @@ Para realizar esta simulación se implementaron tres mecanismos de asignación: 
 El programa permite ingresar las características del disco, seleccionar el mecanismo de asignación y establecer un rango de tamaños para los archivos que se generarán aleatoriamente.
 
 Durante la ejecución se simulan operaciones de creación, acceso y eliminación de archivos, manteniendo un registro de los bloques libres y ocupados. Finalmente, se presentan estadísticas que permiten observar el comportamiento del mecanismo seleccionado.
+
+---
 
 ## 2. Compilación y ejecución
 
@@ -56,6 +57,8 @@ Una vez compilado, se ejecuta mediante:
 
 El programa solicita los parámetros directamente por pantalla, por lo que no es necesario ingresar argumentos al momento de ejecutarlo.
 
+---
+
 ## 3. Parámetros de entrada y validaciones
 
 Al iniciar el programa se solicitan cinco parámetros:
@@ -90,12 +93,14 @@ El programa incorpora validaciones para evitar el ingreso de parámetros incorre
 
 La cantidad total de bloques se calcula mediante:
 
-\[
-N_{\text{bloques}}=
+$$
+N_{\text{bloques}} =
 \frac{T_{\text{disco}}\times1024}{T_{\text{bloque}}}
-\]
+$$
 
 Donde el tamaño del disco se convierte de MB a KB.
+
+---
 
 ## 4. Funcionamiento de los mecanismos de asignación
 
@@ -114,23 +119,23 @@ Para encontrar espacio se utiliza el algoritmo **First Fit**, que recorre el dis
 
 La cantidad de bloques necesarios se calcula mediante:
 
-\[
-N=\left\lceil\frac{T}{B}\right\rceil
-\]
+$$
+N = \left\lceil\frac{T}{B}\right\rceil
+$$
 
 Donde:
 
-- \(T\): tamaño del archivo en KB.
-- \(B\): tamaño de cada bloque en KB.
-- \(N\): cantidad de bloques necesarios.
+- `T`: tamaño del archivo en KB.
+- `B`: tamaño de cada bloque en KB.
+- `N`: cantidad de bloques necesarios.
 
 **Overhead:** no se utilizan bloques adicionales para punteros o índices, ya que la información se almacena de manera consecutiva.
 
 **Costo de acceso:**
 
-\[
+$$
 C=1
-\]
+$$
 
 Se considera un acceso para localizar el bloque solicitado, debido a que se conoce la posición inicial del archivo y sus bloques se encuentran consecutivamente.
 
@@ -146,31 +151,31 @@ Cada bloque reserva 4 bytes para almacenar el puntero que permite enlazarlo con 
 
 El espacio útil de cada bloque se calcula mediante:
 
-\[
+$$
 U=B\times1024-4
-\]
+$$
 
 La cantidad de bloques necesarios se obtiene mediante:
 
-\[
+$$
 N=\left\lceil\frac{T\times1024}{U}\right\rceil
-\]
+$$
 
 Donde:
 
-- \(B\): tamaño del bloque en KB.
-- \(T\): tamaño del archivo en KB.
-- \(U\): espacio útil de cada bloque en bytes.
+- `B`: tamaño del bloque en KB.
+- `T`: tamaño del archivo en KB.
+- `U`: espacio útil de cada bloque en bytes.
 
 **Overhead:** cada bloque reserva 4 bytes para almacenar el puntero al siguiente bloque.
 
 **Costo de acceso:**
 
-\[
+$$
 C=k+1
-\]
+$$
 
-Donde \(k\) corresponde al índice del bloque lógico solicitado, comenzando desde cero.
+Donde `k` corresponde al índice del bloque lógico solicitado, comenzando desde cero.
 
 Para acceder a un bloque es necesario recorrer los bloques anteriores de la cadena.
 
@@ -184,22 +189,22 @@ Cada referencia ocupa 4 bytes y se reserva una referencia adicional para enlazar
 
 La cantidad de referencias disponibles para bloques de datos se calcula mediante:
 
-\[
+$$
 P=\left\lfloor\frac{B\times1024}{4}\right\rfloor-1
-\]
+$$
 
 La cantidad de bloques de datos es:
 
-\[
+$$
 N_{\text{datos}}=\left\lceil\frac{T}{B}\right\rceil
-\]
+$$
 
 La cantidad de bloques índice necesarios es:
 
-\[
+$$
 N_{\text{índice}}=
 \left\lceil\frac{N_{\text{datos}}}{P}\right\rceil
-\]
+$$
 
 Por lo tanto, el espacio total reservado considera tanto los bloques de datos como los bloques índice.
 
@@ -207,18 +212,20 @@ Por lo tanto, el espacio total reservado considera tanto los bloques de datos co
 
 **Costo de acceso:**
 
-\[
+$$
 C=\left\lfloor\frac{k}{P}\right\rfloor+2
-\]
+$$
 
 Donde:
 
-- \(k\): índice del bloque lógico solicitado.
-- \(P\): cantidad de referencias a datos por bloque índice.
+- `k`: índice del bloque lógico solicitado.
+- `P`: cantidad de referencias a datos por bloque índice.
 
 El costo considera el recorrido de los bloques índice necesarios y el acceso al bloque de datos.
 
 **Alternativa considerada:** se pudo utilizar un único bloque índice por archivo. Sin embargo, se eligió permitir múltiples bloques índice enlazados, para poder administrar archivos que necesiten más referencias de las que caben en un solo bloque índice.
+
+---
 
 ## 5. Decisiones de diseño y alternativas consideradas
 
@@ -260,14 +267,14 @@ Se consideró suficiente porque la tarea solicita simular operaciones de almacen
 
 Para medir la fragmentación externa se utiliza la siguiente fórmula:
 
-\[
+$$
 FE=\left(1-\frac{H_{\text{mayor}}}{H_{\text{libres}}}\right)\times100
-\]
+$$
 
 Donde:
 
-- \(H_{\text{mayor}}\): cantidad de bloques del mayor espacio libre consecutivo.
-- \(H_{\text{libres}}\): cantidad total de bloques libres.
+- `H_mayor`: cantidad de bloques del mayor espacio libre consecutivo.
+- `H_libres`: cantidad total de bloques libres.
 
 También se registra la cantidad de espacios libres separados y el tamaño del mayor espacio disponible.
 
@@ -290,6 +297,8 @@ El código se organizó en funciones para separar las diferentes responsabilidad
 - Ejecución de la simulación y presentación de estadísticas.
 
 Esta organización permite identificar más fácilmente cada parte del programa y mantener separada la lógica de los tres mecanismos.
+
+---
 
 ## 6. Parámetros sugeridos para reproducir las pruebas del video
 
@@ -314,6 +323,12 @@ Como los tamaños de los archivos se generan aleatoriamente, los resultados pued
 
 La simulación finaliza cuando no existe espacio suficiente para crear un nuevo archivo o cuando la fragmentación externa impide realizar una asignación contigua.
 
+---
+
+## 7. Integrantes
+
+- **Integrante 1:** [Nombre completo]
+- **Integrante 2:** [Nombre completo]
 
 ---
 
