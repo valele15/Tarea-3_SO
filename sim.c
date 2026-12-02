@@ -27,10 +27,10 @@ typedef struct {
 } Archivo;
 
 #define LIBRE -1
-#define PUNTERO_BYTES 4   
+#define PUNTERO_BYTES 4
 #define OK            0
-#define SIN_ESPACIO  -1   
-#define FRAGMENTADO  -2   
+#define SIN_ESPACIO  -1
+#define FRAGMENTADO  -2
 
 static int *disco = NULL;          /* disco[i] = id del archivo, o LIBRE */
 static Archivo *archivos = NULL;   /* tabla de archivos (id = posicion) */
@@ -60,19 +60,19 @@ static long leer_long(const char *msg, long min, long max) {
 static void leer_config(Config *c) {
     c->disco_mb = leer_long("Tamano del disco (MB): ", 1, 1048576);
     long disco_kb = c->disco_mb * 1024;
-    
+
     for (;;) {
         c->bloque_kb = leer_long("Tamano del bloque (KB): ", 1, disco_kb);
         if (disco_kb % c->bloque_kb == 0) break;
         printf("  El bloque debe dividir exactamente al disco (%ld KB).\n", disco_kb);
     }
-    
+
     c->total_bloques = disco_kb / c->bloque_kb;
     c->mec = (Mecanismo)leer_long(
         "Mecanismo (1=contigua, 2=enlazada, 3=indexada): ", 1, 3);
     c->min_kb = leer_long("Tamano minimo de archivo (KB): ", 1, disco_kb);
     c->max_kb = leer_long("Tamano maximo de archivo (KB): ", c->min_kb, disco_kb);
-    
+
     if (c->mec == ENLAZADA && c->bloque_kb * 1024 <= 4) {
         printf("Bloque demasiado pequeno para enlazada.\n");
         exit(1);
@@ -104,7 +104,7 @@ static double fragmentacion(const Config *c, long *n_huecos, long *mayor) {
     long libres = 0, corrida = 0;
     *n_huecos = 0;
     *mayor = 0;
-    
+
     for (long i = 0; i < c->total_bloques; i++) {
         if (disco[i] == LIBRE) {
             libres++;
@@ -115,7 +115,7 @@ static double fragmentacion(const Config *c, long *n_huecos, long *mayor) {
             corrida = 0;
         }
     }
-    
+
     if (libres == 0) return 0.0;
     return (1.0 - (double)*mayor / (double)libres) * 100.0;
 }
@@ -144,7 +144,7 @@ static int registrar_archivo(long tam_kb, long n_datos, long *bloques) {
     return n_archivos++;
 }
 
-/*asignacion ontigua*/
+/*asignacion contigua*/
 
 static int crear_contigua(const Config *c, long tam_kb, int *id_out) {
     long n = (tam_kb + c->bloque_kb - 1) / c->bloque_kb;   /* ceil */
@@ -168,7 +168,7 @@ static int crear_contigua(const Config *c, long tam_kb, int *id_out) {
 static int crear_enlazada(const Config *c, long tam_kb, int *id_out) {
     long util  = c->bloque_kb * 1024 - PUNTERO_BYTES;
     long bytes = tam_kb * 1024;
-    long n = (bytes + util - 1) / util;                   
+    long n = (bytes + util - 1) / util;
     if (n > contar_libres(c)) return SIN_ESPACIO;
 
     long *bl = malloc(sizeof(long) * (size_t)n);
@@ -189,20 +189,20 @@ static int crear_enlazada(const Config *c, long tam_kb, int *id_out) {
 /*asignacion indexada*/
 static int crear_indexada(const Config *c, long tam_kb, int *id_out) {
     long ptrs_por_bloque = c->bloque_kb * 1024 / PUNTERO_BYTES;
-    long P = ptrs_por_bloque - 1;                      
-    long n_datos = (tam_kb + c->bloque_kb - 1) / c->bloque_kb;   
-    long n_idx   = (n_datos + P - 1) / P;                        
-    
+    long P = ptrs_por_bloque - 1;
+    long n_datos = (tam_kb + c->bloque_kb - 1) / c->bloque_kb;
+    long n_idx   = (n_datos + P - 1) / P;
+
     if (n_datos + n_idx > contar_libres(c)) return SIN_ESPACIO;
     long *bl = malloc(sizeof(long) * (size_t)n_datos);
     long *ix = malloc(sizeof(long) * (size_t)n_idx);
-    
+
     if (!bl || !ix) { perror("malloc"); exit(1); }
     int id = registrar_archivo(tam_kb, n_datos, bl);
     archivos[id].n_idx = n_idx;
     archivos[id].indices = ix;
     long ki = 0, kd = 0;
-    
+
     for (long i = 0; i < c->total_bloques && (ki < n_idx || kd < n_datos); i++) {
         if (disco[i] != LIBRE) continue;
         disco[i] = id;
@@ -290,7 +290,7 @@ static void acceder(const Config *c, int id) {
         k = pos / bb;
         accesos = 1;
     }
-    if (k >= a->n_datos) k = a->n_datos - 1;  
+    if (k >= a->n_datos) k = a->n_datos - 1;
 
     printf("[ACCESO] archivo %d: posicion logica %ld (byte) -> bloque logico %ld "
            "-> bloque fisico %ld | accesos: %ld\n",
@@ -317,12 +317,12 @@ int main(int argc, char **argv) {
     printf("\nIniciando simulacion (Ctrl+C para abortar)...\n\n");
 
     int t = 0, terminar = 0;
-    const char *motivo = "";    
+    const char *motivo = "";
 while (!terminar) {
         sleep(1);
         t++;
 
-        
+
         if (t % 2 == 0) {
             long tam = tam_aleatorio(&cfg);
             int id;
