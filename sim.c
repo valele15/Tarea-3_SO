@@ -21,19 +21,16 @@ typedef struct {
     long  tam_kb;
     long  n_datos;     /* bloques de datos */
     long *bloques;     /* bloques[k] = bloque fisico del bloque logico k */
-    long  n_idx;       /* bloques indice (solo indexada) */
-    long *indices;     /* bloques fisicos de los indices (solo indexada) */
+    long  n_idx;       /* bloques indice para indexada*/
+    long *indices;     /* bloques fisicos de los indices para indexada*/
     int   activo;      /* 1 = existe, 0 = eliminado */
 } Archivo;
 
-
-
-
 #define LIBRE -1
-#define PUNTERO_BYTES 4   /* cada bloque enlazado guarda un puntero de 4 bytes*/
+#define PUNTERO_BYTES 4   
 #define OK            0
-#define SIN_ESPACIO  -1   /* no hay bloques libres suficientes */
-#define FRAGMENTADO  -2   /* hay espacio total pero no contiguo */
+#define SIN_ESPACIO  -1   
+#define FRAGMENTADO  -2   
 
 static int *disco = NULL;          /* disco[i] = id del archivo, o LIBRE */
 static Archivo *archivos = NULL;   /* tabla de archivos (id = posicion) */
@@ -42,10 +39,7 @@ static int creados = 0, eliminados = 0;
 static long total_accesos = 0;   /* suma de accesos de todas las consultas */
 static long n_consultas = 0;
 
-
-
-
-/* ---------- Entrada y validacion (Paso 1) ---------- */
+/*entrada y validacion*/
 static long leer_long(const char *msg, long min, long max) {
     char buf[64];
     char *fin;
@@ -66,32 +60,32 @@ static long leer_long(const char *msg, long min, long max) {
 static void leer_config(Config *c) {
     c->disco_mb = leer_long("Tamano del disco (MB): ", 1, 1048576);
     long disco_kb = c->disco_mb * 1024;
+    
     for (;;) {
         c->bloque_kb = leer_long("Tamano del bloque (KB): ", 1, disco_kb);
         if (disco_kb % c->bloque_kb == 0) break;
         printf("  El bloque debe dividir exactamente al disco (%ld KB).\n", disco_kb);
     }
+    
     c->total_bloques = disco_kb / c->bloque_kb;
     c->mec = (Mecanismo)leer_long(
         "Mecanismo (1=contigua, 2=enlazada, 3=indexada): ", 1, 3);
     c->min_kb = leer_long("Tamano minimo de archivo (KB): ", 1, disco_kb);
     c->max_kb = leer_long("Tamano maximo de archivo (KB): ", c->min_kb, disco_kb);
+    
     if (c->mec == ENLAZADA && c->bloque_kb * 1024 <= 4) {
         printf("Bloque demasiado pequeno para enlazada.\n");
         exit(1);
     }
 }
-
-/* ---------- Utilidades del disco ---------- */
+/*utilidades disco*/
 static long contar_libres(const Config *c) {
     long n = 0;
     for (long i = 0; i < c->total_bloques; i++)
         if (disco[i] == LIBRE) n++;
     return n;
 }
-
-/* First-fit: primer hueco de n bloques consecutivos libres.
-   Devuelve el bloque inicial o -1 si no existe. */
+ /*devuelve el bloque a -1 si no existe*/
 static long buscar_hueco(const Config *c, long n) {
     long corrida = 0;
     for (long i = 0; i < c->total_bloques; i++) {
@@ -105,11 +99,12 @@ static long buscar_hueco(const Config *c, long n) {
     return -1;
 }
 
-/* Calcula huecos, hueco mas grande y fragmentacion externa (%) */
+/* Calcula huecos y fragmentacion*/
 static double fragmentacion(const Config *c, long *n_huecos, long *mayor) {
     long libres = 0, corrida = 0;
     *n_huecos = 0;
     *mayor = 0;
+    
     for (long i = 0; i < c->total_bloques; i++) {
         if (disco[i] == LIBRE) {
             libres++;
@@ -120,6 +115,7 @@ static double fragmentacion(const Config *c, long *n_huecos, long *mayor) {
             corrida = 0;
         }
     }
+    
     if (libres == 0) return 0.0;
     return (1.0 - (double)*mayor / (double)libres) * 100.0;
 }
@@ -148,7 +144,8 @@ static int registrar_archivo(long tam_kb, long n_datos, long *bloques) {
     return n_archivos++;
 }
 
-/* ---------- Asignacion contigua ---------- */
+/*asignacion ontigua*/
+
 static int crear_contigua(const Config *c, long tam_kb, int *id_out) {
     long n = (tam_kb + c->bloque_kb - 1) / c->bloque_kb;   /* ceil */
     if (n > contar_libres(c)) return SIN_ESPACIO;
@@ -167,13 +164,11 @@ static int crear_contigua(const Config *c, long tam_kb, int *id_out) {
     return OK;
 }
 
-/* ---------- Asignacion enlazada ---------- */
-/* Cada bloque guarda PUNTERO_BYTES de puntero, asi que el espacio util
-   por bloque es (bloque - puntero). Los bloques pueden estar dispersos. */
+/*asignacion enlazada*/
 static int crear_enlazada(const Config *c, long tam_kb, int *id_out) {
     long util  = c->bloque_kb * 1024 - PUNTERO_BYTES;
     long bytes = tam_kb * 1024;
-    long n = (bytes + util - 1) / util;                    /* ceil */
+    long n = (bytes + util - 1) / util;                   
     if (n > contar_libres(c)) return SIN_ESPACIO;
 
     long *bl = malloc(sizeof(long) * (size_t)n);
@@ -182,7 +177,7 @@ static int crear_enlazada(const Config *c, long tam_kb, int *id_out) {
 
     long k = 0;
     for (long i = 0; i < c->total_bloques && k < n; i++) {
-        if (disco[i] == LIBRE) {          /* toma cualquier bloque libre */
+        if (disco[i] == LIBRE) {   /* toma cualquier bloque libre */
             bl[k++] = i;
             disco[i] = id;
         }
@@ -191,26 +186,23 @@ static int crear_enlazada(const Config *c, long tam_kb, int *id_out) {
     return OK;
 }
 
-/* ---------- Asignacion indexada ---------- */
-/* Cada bloque indice guarda P punteros a datos y 1 puntero al siguiente
-   indice (encadenados si el archivo es grande). */
+/*asignacion indexada*/
 static int crear_indexada(const Config *c, long tam_kb, int *id_out) {
     long ptrs_por_bloque = c->bloque_kb * 1024 / PUNTERO_BYTES;
-    long P = ptrs_por_bloque - 1;                      /* datos por indice */
-    long n_datos = (tam_kb + c->bloque_kb - 1) / c->bloque_kb;   /* ceil */
-    long n_idx   = (n_datos + P - 1) / P;                        /* ceil */
-
+    long P = ptrs_por_bloque - 1;                      
+    long n_datos = (tam_kb + c->bloque_kb - 1) / c->bloque_kb;   
+    long n_idx   = (n_datos + P - 1) / P;                        
+    
     if (n_datos + n_idx > contar_libres(c)) return SIN_ESPACIO;
-
     long *bl = malloc(sizeof(long) * (size_t)n_datos);
     long *ix = malloc(sizeof(long) * (size_t)n_idx);
+    
     if (!bl || !ix) { perror("malloc"); exit(1); }
-
     int id = registrar_archivo(tam_kb, n_datos, bl);
     archivos[id].n_idx = n_idx;
     archivos[id].indices = ix;
-
     long ki = 0, kd = 0;
+    
     for (long i = 0; i < c->total_bloques && (ki < n_idx || kd < n_datos); i++) {
         if (disco[i] != LIBRE) continue;
         disco[i] = id;
@@ -221,7 +213,6 @@ static int crear_indexada(const Config *c, long tam_kb, int *id_out) {
     return OK;
 }
 
-/* Despacha segun el mecanismo elegido */
 static int crear_archivo(const Config *c, long tam_kb, int *id_out) {
     switch (c->mec) {
         case CONTIGUA: return crear_contigua(c, tam_kb, id_out);
@@ -230,8 +221,7 @@ static int crear_archivo(const Config *c, long tam_kb, int *id_out) {
         default:       return SIN_ESPACIO;
     }
 }
-
-/* Imprime la cadena de bloques de un archivo */
+/*se imprime cadena de bloques*/
 static void mostrar_cadena(int id) {
     Archivo *a = &archivos[id];
     if (a->n_idx > 0) {
@@ -244,7 +234,7 @@ static void mostrar_cadena(int id) {
         printf("%ld%s", a->bloques[k], k + 1 < a->n_datos ? " -> " : "\n");
 }
 
-/* Libera los bloques de un archivo (sirve para los 3 mecanismos) */
+/* Libera los bloques*/
 static void liberar_archivo(int id) {
     Archivo *a = &archivos[id];
     for (long k = 0; k < a->n_datos; k++) disco[a->bloques[k]] = LIBRE;
@@ -257,7 +247,6 @@ static void liberar_archivo(int id) {
     eliminados++;
 }
 
-/* Dibuja el disco: '.' libre, letra = archivo (id % 26) */
 static void mostrar_disco(const Config *c) {
     for (long i = 0; i < c->total_bloques; i++) {
         putchar(disco[i] == LIBRE ? '.' : 'A' + (disco[i] % 26));
@@ -266,13 +255,10 @@ static void mostrar_disco(const Config *c) {
     putchar('\n');
 }
 
-
-/* ---------- Simulacion (Paso 5) ---------- */
-static long tam_aleatorio(const Config *c) {
+static long tam_aleatorio(const Config *c) {      /*simulacion*/
     return c->min_kb + rand() % (c->max_kb - c->min_kb + 1);
 }
 
-/* Devuelve el id de un archivo activo al azar, o -1 si no hay ninguno */
 static int elegir_archivo_activo(void) {
     int activos = 0;
     for (int i = 0; i < n_archivos; i++)
@@ -285,7 +271,7 @@ static int elegir_archivo_activo(void) {
     return -1;
 }
 
-/* ---------- Acceso logico (Paso 6) ---------- */
+/*acceso logico*/
 static void acceder(const Config *c, int id) {
     Archivo *a = &archivos[id];
     long bytes = a->tam_kb * 1024;
@@ -304,7 +290,7 @@ static void acceder(const Config *c, int id) {
         k = pos / bb;
         accesos = 1;
     }
-    if (k >= a->n_datos) k = a->n_datos - 1;   /* proteccion */
+    if (k >= a->n_datos) k = a->n_datos - 1;  
 
     printf("[ACCESO] archivo %d: posicion logica %ld (byte) -> bloque logico %ld "
            "-> bloque fisico %ld | accesos: %ld\n",
@@ -336,7 +322,7 @@ while (!terminar) {
         sleep(1);
         t++;
 
-        /* Cada 2 s: crear un archivo */
+        
         if (t % 2 == 0) {
             long tam = tam_aleatorio(&cfg);
             int id;
@@ -356,7 +342,6 @@ while (!terminar) {
             }
         }
 
-        /* Desde t=30, cada 5 s: eliminar un archivo al azar */
                 if (!terminar && t >= 30 && t % 5 == 0) {
             int ida = elegir_archivo_activo();
             if (ida >= 0) acceder(&cfg, ida);
@@ -378,7 +363,7 @@ while (!terminar) {
 
         long nh, may;
     double f = fragmentacion(&cfg, &nh, &may);
-    printf("\n========== ESTADISTICAS FINALES ==========\n");
+    printf("\n---------- ESTADISTICAS FINALES ---------\n");
     printf("Mecanismo: %s\n", nombres[cfg.mec]);
     printf("Tiempo de simulacion: %d s\n", t);
     printf("Motivo de termino: %s\n", motivo);
