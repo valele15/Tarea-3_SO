@@ -105,6 +105,30 @@ static long buscar_hueco(const Config *c, long n) {
     return -1;
 }
 
+/* Calcula huecos, hueco mas grande y fragmentacion externa (%) */
+static double fragmentacion(const Config *c, long *n_huecos, long *mayor) {
+    long libres = 0, corrida = 0;
+    *n_huecos = 0;
+    *mayor = 0;
+    for (long i = 0; i < c->total_bloques; i++) {
+        if (disco[i] == LIBRE) {
+            libres++;
+            if (corrida == 0) (*n_huecos)++;
+            corrida++;
+            if (corrida > *mayor) *mayor = corrida;
+        } else {
+            corrida = 0;
+        }
+    }
+    if (libres == 0) return 0.0;
+    return (1.0 - (double)*mayor / (double)libres) * 100.0;
+}
+
+static double utilizacion(const Config *c) {
+    return 100.0 * (double)(c->total_bloques - contar_libres(c)) / (double)c->total_bloques;
+}
+
+
 /* Agrega un archivo a la tabla y devuelve su id */
 static int registrar_archivo(long tam_kb, long n_datos, long *bloques) {
     if (n_archivos == cap_archivos) {
@@ -307,7 +331,8 @@ int main(void) {
     printf("\nIniciando simulacion (Ctrl+C para abortar)...\n\n");
 
     int t = 0, terminar = 0;
-    while (!terminar) {
+    const char *motivo = "";    
+while (!terminar) {
         sleep(1);
         t++;
 
@@ -324,6 +349,9 @@ int main(void) {
                 printf("[t=%3ds] NO SE PUDO CREAR archivo de %ld KB: %s\n", t, tam,
                        r == SIN_ESPACIO ? "no hay espacio suficiente"
                                         : "fragmentacion externa");
+
+                motivo = (r == SIN_ESPACIO) ? "no hay espacio suficiente"
+                                            : "fragmentacion externa (hay espacio pero no contiguo)";
                 terminar = 1;
             }
         }
@@ -337,18 +365,34 @@ int main(void) {
             if (id >= 0) {
                 printf("[t=%3ds] ELIMINA archivo %d (%ld KB)\n", t, id, archivos[id].tam_kb);
                 liberar_archivo(id);
+            }            {
+                long nh, may;
+                double f = fragmentacion(&cfg, &nh, &may);
+                printf("[FRAG] huecos: %ld | hueco mayor: %ld bloques | "
+                       "fragmentacion externa: %.2f%% | uso: %.2f%%\n",
+                       nh, may, f, utilizacion(&cfg));
             }
             if (cfg.total_bloques <= 512) mostrar_disco(&cfg);
         }
     }
 
-    printf("\nSimulacion terminada en t=%d s\n", t);
-    printf("Archivos creados: %d | eliminados: %d\n", creados, eliminados);
-
+        long nh, may;
+    double f = fragmentacion(&cfg, &nh, &may);
+    printf("\n========== ESTADISTICAS FINALES ==========\n");
+    printf("Mecanismo: %s\n", nombres[cfg.mec]);
+    printf("Tiempo de simulacion: %d s\n", t);
+    printf("Motivo de termino: %s\n", motivo);
+    printf("Archivos creados: %d | eliminados: %d | activos: %d\n",
+           creados, eliminados, creados - eliminados);
+    printf("Utilizacion del disco: %.2f%% (%ld de %ld bloques libres)\n",
+           utilizacion(&cfg), contar_libres(&cfg), cfg.total_bloques);
+    printf("Fragmentacion externa: %.2f%% (%ld huecos, mayor de %ld bloques)\n", f, nh, may);
     if (n_consultas > 0)
         printf("Promedio de accesos por consulta: %.2f (%ld consultas)\n",
                (double)total_accesos / (double)n_consultas, n_consultas);
-
+    else
+        printf("Promedio de accesos: sin consultas (la simulacion termino antes de t=30)\n");
+    printf("=================================\n");
 
 
     for (int i = 0; i < n_archivos; i++)
