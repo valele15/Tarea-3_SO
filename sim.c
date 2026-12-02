@@ -39,6 +39,11 @@ static int *disco = NULL;          /* disco[i] = id del archivo, o LIBRE */
 static Archivo *archivos = NULL;   /* tabla de archivos (id = posicion) */
 static int n_archivos = 0, cap_archivos = 0;
 static int creados = 0, eliminados = 0;
+static long total_accesos = 0;   /* suma de accesos de todas las consultas */
+static long n_consultas = 0;
+
+
+
 
 /* ---------- Entrada y validacion (Paso 1) ---------- */
 static long leer_long(const char *msg, long min, long max) {
@@ -256,7 +261,34 @@ static int elegir_archivo_activo(void) {
     return -1;
 }
 
+/* ---------- Acceso logico (Paso 6) ---------- */
+static void acceder(const Config *c, int id) {
+    Archivo *a = &archivos[id];
+    long bytes = a->tam_kb * 1024;
+    long pos = (long)(((unsigned long)rand() * 32768UL + (unsigned long)rand()) % (unsigned long)bytes);
+    long bb = c->bloque_kb * 1024;
+    long k, accesos;
 
+    if (c->mec == ENLAZADA) {
+        k = pos / (bb - PUNTERO_BYTES);
+        accesos = k + 1;
+    } else if (c->mec == INDEXADA) {
+        long P = bb / PUNTERO_BYTES - 1;
+        k = pos / bb;
+        accesos = (k / P) + 1 + 1;
+    } else {
+        k = pos / bb;
+        accesos = 1;
+    }
+    if (k >= a->n_datos) k = a->n_datos - 1;   /* proteccion */
+
+    printf("[ACCESO] archivo %d: posicion logica %ld (byte) -> bloque logico %ld "
+           "-> bloque fisico %ld | accesos: %ld\n",
+           id, pos, k, a->bloques[k], accesos);
+
+    total_accesos += accesos;
+    n_consultas++;
+}
 
 int main(void) {
     srand((unsigned)time(NULL));
@@ -297,7 +329,10 @@ int main(void) {
         }
 
         /* Desde t=30, cada 5 s: eliminar un archivo al azar */
-        if (!terminar && t >= 30 && t % 5 == 0) {
+                if (!terminar && t >= 30 && t % 5 == 0) {
+            int ida = elegir_archivo_activo();
+            if (ida >= 0) acceder(&cfg, ida);
+
             int id = elegir_archivo_activo();
             if (id >= 0) {
                 printf("[t=%3ds] ELIMINA archivo %d (%ld KB)\n", t, id, archivos[id].tam_kb);
@@ -309,6 +344,12 @@ int main(void) {
 
     printf("\nSimulacion terminada en t=%d s\n", t);
     printf("Archivos creados: %d | eliminados: %d\n", creados, eliminados);
+
+    if (n_consultas > 0)
+        printf("Promedio de accesos por consulta: %.2f (%ld consultas)\n",
+               (double)total_accesos / (double)n_consultas, n_consultas);
+
+
 
     for (int i = 0; i < n_archivos; i++)
         if (archivos[i].activo) { free(archivos[i].bloques); free(archivos[i].indices); }
