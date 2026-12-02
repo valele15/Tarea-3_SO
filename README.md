@@ -1,12 +1,11 @@
 # Tarea N.º 3 – Sistemas Operativos
 ## Simulación de mecanismos de asignación de archivos
-
+## Integrante 1: Valentina Mella
+## Integrante 2:Paulette Saavedra
 **Universidad Diego Portales**  
 **Asignatura:** Sistemas Operativos  
 **Lenguaje:** C  
 **Estándar:** C17
- **Integrante 1:** [Valentina Mella]
- **Integrante 2:** [Paulette Saavedra]
 ---
 
 ## 1. Descripción de la tarea
