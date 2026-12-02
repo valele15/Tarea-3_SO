@@ -237,17 +237,26 @@ static void mostrar_disco(const Config *c) {
     putchar('\n');
 }
 
-static void prueba_crear(const Config *c, long tam_kb) {
-    int id;
-    int r = crear_archivo(c, tam_kb, &id);
-    if (r == OK) {
-        printf("Archivo %d (%ld KB) -> %ld bloques\n", id, tam_kb, archivos[id].n_datos);
-        mostrar_cadena(id);
-    } else {
-        printf("No se pudo crear (%ld KB): %s\n", tam_kb,
-               r == SIN_ESPACIO ? "sin espacio" : "fragmentacion");
-    }
+
+/* ---------- Simulacion (Paso 5) ---------- */
+static long tam_aleatorio(const Config *c) {
+    return c->min_kb + rand() % (c->max_kb - c->min_kb + 1);
 }
+
+/* Devuelve el id de un archivo activo al azar, o -1 si no hay ninguno */
+static int elegir_archivo_activo(void) {
+    int activos = 0;
+    for (int i = 0; i < n_archivos; i++)
+        if (archivos[i].activo) activos++;
+    if (activos == 0) return -1;
+
+    int r = rand() % activos;
+    for (int i = 0; i < n_archivos; i++)
+        if (archivos[i].activo && r-- == 0) return i;
+    return -1;
+}
+
+
 
 int main(void) {
     srand((unsigned)time(NULL));
@@ -262,25 +271,44 @@ int main(void) {
     const char *nombres[] = {"", "contigua", "enlazada", "indexada"};
     printf("\nDisco: %ld MB | bloque: %ld KB | bloques: %ld | mecanismo: %s\n",
            cfg.disco_mb, cfg.bloque_kb, cfg.total_bloques, nombres[cfg.mec]);
-    printf("Archivos entre %ld y %ld KB\n\n", cfg.min_kb, cfg.max_kb);
+    printf("Archivos entre %ld y %ld KB\n", cfg.min_kb, cfg.max_kb);
+    printf("\nIniciando simulacion (Ctrl+C para abortar)...\n\n");
 
-    /* Prueba temporal: se reemplaza por el bucle de tiempo en el Paso 5 */
-    prueba_crear(&cfg, 20);
-    prueba_crear(&cfg, 40);
-    prueba_crear(&cfg, 12);
-    prueba_crear(&cfg, 60);
-    prueba_crear(&cfg, 8);
-    mostrar_disco(&cfg);
+    int t = 0, terminar = 0;
+    while (!terminar) {
+        sleep(1);
+        t++;
 
-    printf("Eliminando archivos 1 y 3...\n");
-    liberar_archivo(1);
-    liberar_archivo(3);
-    mostrar_disco(&cfg);
+        /* Cada 2 s: crear un archivo */
+        if (t % 2 == 0) {
+            long tam = tam_aleatorio(&cfg);
+            int id;
+            int r = crear_archivo(&cfg, tam, &id);
+            if (r == OK) {
+                printf("[t=%3ds] CREA archivo %d (%ld KB) -> %ld bloques de datos\n",
+                       t, id, tam, archivos[id].n_datos);
+                mostrar_cadena(id);
+            } else {
+                printf("[t=%3ds] NO SE PUDO CREAR archivo de %ld KB: %s\n", t, tam,
+                       r == SIN_ESPACIO ? "no hay espacio suficiente"
+                                        : "fragmentacion externa");
+                terminar = 1;
+            }
+        }
 
-        printf("Creando 100 KB (en enlazada se reparte entre los huecos)...\n");
-    prueba_crear(&cfg, 100);
+        /* Desde t=30, cada 5 s: eliminar un archivo al azar */
+        if (!terminar && t >= 30 && t % 5 == 0) {
+            int id = elegir_archivo_activo();
+            if (id >= 0) {
+                printf("[t=%3ds] ELIMINA archivo %d (%ld KB)\n", t, id, archivos[id].tam_kb);
+                liberar_archivo(id);
+            }
+            if (cfg.total_bloques <= 512) mostrar_disco(&cfg);
+        }
+    }
 
-    mostrar_disco(&cfg);
+    printf("\nSimulacion terminada en t=%d s\n", t);
+    printf("Archivos creados: %d | eliminados: %d\n", creados, eliminados);
 
     for (int i = 0; i < n_archivos; i++)
         if (archivos[i].activo) { free(archivos[i].bloques); free(archivos[i].indices); }
