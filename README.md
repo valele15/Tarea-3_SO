@@ -5,8 +5,8 @@
 **Asignatura:** Sistemas Operativos  
 **Lenguaje:** C  
 **Estándar:** C17
-- **Integrante 1:** [Valentina Mella]
-- **Integrante 2:** [Paulette Saavedra]
+**Integrante 1:** [Valentina Mella]
+**Integrante 2:** [Paulette Saavedra]
 ---
 
 ## 1. Descripción de la tarea
