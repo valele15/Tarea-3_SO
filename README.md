@@ -5,7 +5,8 @@
 **Asignatura:** Sistemas Operativos  
 **Lenguaje:** C  
 **Estándar:** C17
-
+- **Integrante 1:** [Valentina Mella]
+- **Integrante 2:** [Paulette Saavedra]
 ---
 
 ## 1. Descripción de la tarea
@@ -323,17 +324,11 @@ Como los tamaños de los archivos se generan aleatoriamente, los resultados pued
 
 La simulación finaliza cuando no existe espacio suficiente para crear un nuevo archivo o cuando la fragmentación externa impide realizar una asignación contigua.
 
----
-
-## 7. Integrantes
-
-- **Integrante 1:** [Nombre completo]
-- **Integrante 2:** [Nombre completo]
 
 ---
 
 ## Video de demostración
 
-**Enlace al video:** [Agregar enlace de Google Drive o YouTube]
+**Enlace al video:** 
 
 El video presenta la ejecución del programa, los mecanismos de asignación implementados y las funcionalidades solicitadas en el enunciado, respetando la duración máxima de 12 minutos.
