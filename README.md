@@ -328,6 +328,6 @@ La simulación finaliza cuando no existe espacio suficiente para crear un nuevo 
 
 ## Video de demostración
 
-**Enlace al video:** 
+**Enlace al video:** https://drive.google.com/drive/folders/1xYsgp2G0bBxLUNv-yTasSyyR9mYOOggL?usp=sharing
 
 El video presenta la ejecución del programa, los mecanismos de asignación implementados y las funcionalidades solicitadas en el enunciado, respetando la duración máxima de 12 minutos.
